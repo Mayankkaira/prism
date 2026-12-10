@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,22 +31,34 @@ func NewTransport() *http.Transport {
 
 func main() {
 	port := flag.Int("port", 8080, "port no")
-	target := flag.String("target", "http://localhost:9001", "target url")
+	targets := flag.String("targets", "http://localhost:9001,http://localhost:9002,http://localhost:9003", "target url")
 	flag.Parse()
-	targetURL, err := url.Parse(*target)
-	if err != nil {
-		log.Fatalf("url parse: %v", err)
-		return
+	transport := NewTransport()
+	urls := strings.Split(*targets, ",")
+	backends := []*proxy.Backend{}
+	for _, raw := range urls {
+		rawURL := strings.TrimSpace(raw)
+		if rawURL == "" {
+			continue
+		}
+		targetURL, err := url.Parse(rawURL)
+		if err != nil {
+			log.Fatalf("url parse: %v", err)
+		}
+		if targetURL.Scheme == "" || targetURL.Host == "" {
+			log.Fatal("invalid url")
+		}
+		backend := proxy.NewBackend(targetURL, transport)
+		backends = append(backends, backend)
 	}
-	if targetURL.Scheme == "" || targetURL.Host == "" {
-		log.Fatal("invalid url")
-		return
+	if len(backends) == 0 {
+		log.Fatalln("backend lenght cannot be 0")
 	}
-	backend := proxy.NewBackend(targetURL, NewTransport())
+	serverpool := proxy.NewServerPool(backends)
 	num := strconv.Itoa(*port)
 	server := &http.Server{
 		Addr:         ":" + num,
-		Handler:      backend,
+		Handler:      serverpool,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,

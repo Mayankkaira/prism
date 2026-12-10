@@ -41,13 +41,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
-		if err := server.ListenAndServe(); err != nil || !errors.Is(err, http.ErrServerClosed) {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server side error %v", err)
 		}
 	}()
 	<-ctx.Done()
-	sctx, close := context.WithTimeout(context.Background(), 5*time.Second)
-	defer close()
+	sctx, cancle := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancle()
 	if err := server.Shutdown(sctx); err != nil {
 		log.Fatalf("force full shutdown %v", err)
 	}
