@@ -26,7 +26,16 @@ func (s *ServerPool) GetNextPeer() *Backend {
 	if len(s.backends) == 0 {
 		return nil
 	}
-	return s.backends[s.NextIndex()]
+	next := s.NextIndex()
+	for i := 0; i < len(s.backends); i++ {
+		idx := (next + i) % len(s.backends)
+		peer := s.backends[idx]
+		alive := peer.IsAlive()
+		if alive {
+			return peer
+		}
+	}
+	return nil
 }
 
 func (s *ServerPool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
