@@ -42,6 +42,6 @@ func (b *Backend) SetAlive(alive bool) {
 	b.alive.Store(alive)
 }
 
-func (b *Backend) IsAlive() {
-	b.alive.Load()
+func (b *Backend) IsAlive() bool {
+	return b.alive.Load()
 }
