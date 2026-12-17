@@ -52,7 +52,7 @@ func main() {
 		backends = append(backends, backend)
 	}
 	if len(backends) == 0 {
-		log.Fatalln("backend lenght cannot be 0")
+		log.Fatalln("backend length cannot be 0")
 	}
 	serverpool := proxy.NewServerPool(backends)
 	num := strconv.Itoa(*port)
@@ -65,6 +65,7 @@ func main() {
 	}
 	sctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go serverpool.HealthCheck(sctx, 5*time.Second)
 	go func() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server side error: %v", err)
