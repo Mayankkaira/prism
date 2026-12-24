@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -50,11 +51,15 @@ func (s *ServerPool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	peer.ServeHTTP(w, r)
 }
 
-func isBackendAlive(client *http.Client, b *Backend) bool {
+func isBackendAlive(ctx context.Context, client *http.Client, b *Backend) bool {
 	healthURL := b.URL.JoinPath("/health").String()
-	resp, err := client.Get(healthURL)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, healthURL, nil)
 	if err != nil {
 		return false
+	}
+	resp, err := client.Do(request)
+	if err != nil {
+		return nil
 	}
 	defer resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
@@ -64,20 +69,27 @@ func (s *ServerPool) HealthCheck(ctx context.Context, interval time.Duration) {
 	client := &http.Client{
 		Timeout: 2 * time.Second,
 	}
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-timer.C:
+			var wg sync.WaitGroup
 			for _, backend := range s.backends {
-				alive := isBackendAlive(client, backend)
-				if alive != backend.IsAlive() {
-					log.Printf("change in health status %v of %v", alive, backend.URL)
-				}
-				backend.SetAlive(alive)
+				wg.Add(1)
+				go func(b *Backend) {
+					defer wg.Done()
+					alive := isBackendAlive(client, backend)
+					if alive != backend.IsAlive() {
+						log.Printf("change in health status %v of %v", alive, backend.URL)
+					}
+					backend.SetAlive(alive)
+				}(backend)
 			}
+			wg.Wait()
+			timer.Reset(interval)
 		}
 	}
 }
