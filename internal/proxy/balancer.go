@@ -59,7 +59,7 @@ func isBackendAlive(ctx context.Context, client *http.Client, b *Backend) bool {
 	}
 	resp, err := client.Do(request)
 	if err != nil {
-		return nil
+		return false
 	}
 	defer resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
@@ -81,11 +81,11 @@ func (s *ServerPool) HealthCheck(ctx context.Context, interval time.Duration) {
 				wg.Add(1)
 				go func(b *Backend) {
 					defer wg.Done()
-					alive := isBackendAlive(client, backend)
-					if alive != backend.IsAlive() {
-						log.Printf("change in health status %v of %v", alive, backend.URL)
+					alive := isBackendAlive(ctx, client, b)
+					if alive != b.IsAlive() {
+						log.Printf("change in health status %v of %v", alive, b.URL)
 					}
-					backend.SetAlive(alive)
+					b.SetAlive(alive)
 				}(backend)
 			}
 			wg.Wait()
