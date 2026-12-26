@@ -19,27 +19,21 @@ func NewServerPool(servers []*Backend) *ServerPool {
 	return sp
 }
 
-func (s *ServerPool) NextIndex() int {
-	if len(s.backends) == 0 {
-		return -1
-	}
-	return int(s.current.Add(1) % uint64(len(s.backends)))
-}
-
 func (s *ServerPool) GetNextPeer() *Backend {
 	if len(s.backends) == 0 {
 		return nil
 	}
-	next := s.NextIndex()
-	for i := 0; i < len(s.backends); i++ {
-		idx := (next + i) % len(s.backends)
-		peer := s.backends[idx]
-		alive := peer.IsAlive()
-		if alive {
-			return peer
+	healthy := make([]*Backend, 0, len(s.backends))
+	for _, peer := range s.backends {
+		if peer.IsAlive() {
+			healthy = append(healthy, peer)
 		}
 	}
-	return nil
+	if len(healthy) == 0 {
+		return nil
+	}
+	idx := int(s.current.Add(1) % uint64(len(healthy)))
+	return healthy[idx]
 }
 
 func (s *ServerPool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
