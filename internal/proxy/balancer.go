@@ -13,9 +13,28 @@ type ServerPool struct {
 	backends []*Backend
 	current  atomic.Uint64
 }
+type contextKey int
+
+const (
+	attemptsKey contextKey = iota
+)
 
 func NewServerPool(servers []*Backend) *ServerPool {
 	sp := &ServerPool{backends: servers}
+	for _, backend := range sp.backends {
+		backend.ReverseProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			log.Printf("backend : %v, failed: %v", backend.URL, err)
+			backend.SetAlive(false)
+			attempts := getAttempts(r)
+			if attempts >= len(sp.backends) {
+				log.Printf("max limit reached %v", attempts)
+				http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			ctx := context.WithValue(r.Context(), attemptsKey, attempts+1)
+			sp.ServeHTTP(w, r.WithContext(ctx))
+		}
+	}
 	return sp
 }
 
@@ -86,4 +105,13 @@ func (s *ServerPool) HealthCheck(ctx context.Context, interval time.Duration) {
 			timer.Reset(interval)
 		}
 	}
+}
+
+func getAttempts(r *http.Request) int {
+	value := r.Context().Value(attemptsKey)
+	val, ok := value.(int)
+	if !ok {
+		return 0
+	}
+	return val
 }
