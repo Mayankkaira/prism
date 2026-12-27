@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -30,6 +31,7 @@ func NewTransport() *http.Transport {
 }
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, nil)))
 	port := flag.Int("port", 8080, "port no")
 	targets := flag.String("targets", "http://localhost:9001,http://localhost:9002,http://localhost:9003", "target url")
 	flag.Parse()
@@ -55,10 +57,11 @@ func main() {
 		log.Fatalln("backend length cannot be 0")
 	}
 	serverpool := proxy.NewServerPool(backends)
+	handler := proxy.LoggingMiddleware(serverpool)
 	num := strconv.Itoa(*port)
 	server := &http.Server{
 		Addr:         ":" + num,
-		Handler:      serverpool,
+		Handler:      handler,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,
