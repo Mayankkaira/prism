@@ -2,7 +2,7 @@ package proxy
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -23,11 +23,11 @@ func NewServerPool(servers []*Backend) *ServerPool {
 	sp := &ServerPool{backends: servers}
 	for _, backend := range sp.backends {
 		backend.ReverseProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-			log.Printf("backend : %v, failed: %v", backend.URL, err)
+			slog.Error("backend failed", "backend", backend.URL.String(), "err", err)
 			backend.SetAlive(false)
 			attempts := getAttempts(r)
 			if attempts >= len(sp.backends) {
-				log.Printf("max limit reached %v", attempts)
+				slog.Warn("max retries reached", "path", r.URL.Path, "attempts", attempts)
 				http.Error(w, "service unavailable", http.StatusServiceUnavailable)
 				return
 			}
@@ -96,7 +96,7 @@ func (s *ServerPool) HealthCheck(ctx context.Context, interval time.Duration) {
 					defer wg.Done()
 					alive := isBackendAlive(ctx, client, b)
 					if alive != b.IsAlive() {
-						log.Printf("change in health status %v of %v", alive, b.URL)
+						slog.Info("health status change", "backend", b.URL.String(), "alive", alive)
 					}
 					b.SetAlive(alive)
 				}(backend)
