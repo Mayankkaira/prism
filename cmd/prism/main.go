@@ -59,7 +59,8 @@ func main() {
 		os.Exit(1)
 	}
 	serverpool := proxy.NewServerPool(backends)
-	handler := proxy.LoggingMiddleware(serverpool)
+	limiter := proxy.NewRateLimiter(2, 5)
+	handler := proxy.LoggingMiddleware(limiter.Middleware(serverpool))
 	num := strconv.Itoa(*port)
 	server := &http.Server{
 		Addr:         ":" + num,
