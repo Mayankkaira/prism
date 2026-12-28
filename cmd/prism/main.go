@@ -72,6 +72,7 @@ func main() {
 	sctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go serverpool.HealthCheck(sctx, 5*time.Second)
+	go limiter.Cleanup(sctx, 1*time.Minute, 5*time.Minute)
 	go func() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server error", "err", err)

@@ -1,6 +1,8 @@
 package proxy
 
 import (
+	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
@@ -57,4 +59,29 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (rl *RateLimiter) Cleanup(ctx context.Context, interval time.Duration, ttl time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			rl.mu.Lock()
+			deleted := 0
+			for key, value := range rl.buckets {
+				elapsed := time.Since(value.lastRefill)
+				if elapsed > ttl {
+					delete(rl.buckets, key)
+					deleted++
+				}
+			}
+			rl.mu.Unlock()
+			if deleted > 0 {
+				slog.Info("cleaned stale buckets", "count", deleted)
+			}
+		}
+	}
 }
