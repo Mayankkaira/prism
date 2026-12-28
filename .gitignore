@@ -1,0 +1,19 @@
+# Compiled binaries
+/prism
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Go test & coverage files
+*.test
+*.out
+
+# Environment variables
+.env
+
+# Editor files (VS Code & Vim)
+.vscode/
+*.swp
+*.swo
+*~
