@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"log"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -45,16 +44,19 @@ func main() {
 		}
 		targetURL, err := url.Parse(rawURL)
 		if err != nil {
-			log.Fatalf("url parse: %v", err)
+			slog.Error("url parse failed", "url", rawURL, "err", err)
+			os.Exit(1)
 		}
 		if targetURL.Scheme == "" || targetURL.Host == "" {
-			log.Fatal("invalid url")
+			slog.Error("invalid url", "url", rawURL)
+			os.Exit(1)
 		}
 		backend := proxy.NewBackend(targetURL, transport)
 		backends = append(backends, backend)
 	}
 	if len(backends) == 0 {
-		log.Fatalln("backend length cannot be 0")
+		slog.Error("backend length cannot be 0")
+		os.Exit(1)
 	}
 	serverpool := proxy.NewServerPool(backends)
 	handler := proxy.LoggingMiddleware(serverpool)
@@ -71,14 +73,16 @@ func main() {
 	go serverpool.HealthCheck(sctx, 5*time.Second)
 	go func() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("server side error: %v", err)
+			slog.Error("server error", "err", err)
+			os.Exit(1)
 		}
 	}()
 	<-sctx.Done()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := server.Shutdown(ctx); err != nil {
-		log.Fatalf("forced shutdown %v", err)
+		slog.Error("forced shutdown", "err", err)
+		os.Exit(1)
 	}
-	log.Println("server shutdown")
+	slog.Info("server shutdown")
 }
