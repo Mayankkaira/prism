@@ -26,6 +26,7 @@ func NewTransport() *http.Transport {
 	transport.MaxIdleConns = 50
 	transport.MaxIdleConnsPerHost = 10
 	transport.IdleConnTimeout = 90 * time.Second
+	transport.ResponseHeaderTimeout = 3 * time.Second
 	return transport
 }
 

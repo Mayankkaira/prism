@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -21,10 +20,6 @@ func NewBackend(target *url.URL, transport *http.Transport) *Backend {
 			pr.SetXForwarded()
 		},
 		Transport: transport,
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			log.Printf("handler error %v", err)
-			http.Error(w, "Bad Gateway", http.StatusBadGateway)
-		},
 	}
 	backend := &Backend{
 		URL:          target,

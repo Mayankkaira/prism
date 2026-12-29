@@ -30,15 +30,16 @@ func (rl *RateLimiter) Allow(ip string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 	val, ok := rl.buckets[ip]
+	now := time.Now()
 	if !ok {
-		newTb := &tokenBucket{tokens: rl.burst, lastRefill: time.Now()}
+		newTb := &tokenBucket{tokens: rl.burst, lastRefill: now}
 		val = newTb
 		rl.buckets[ip] = val
 	}
-	elapsed := time.Since(val.lastRefill).Seconds()
+	elapsed := now.Sub(val.lastRefill).Seconds()
 	val.tokens += elapsed * rl.rate
 	val.tokens = min(val.tokens, rl.burst)
-	val.lastRefill = time.Now()
+	val.lastRefill = now
 	if val.tokens < 1 {
 		return false
 	}

@@ -33,3 +33,7 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		)
 	})
 }
+
+func (s *statusRecorder) Unwrap() http.ResponseWriter {
+	return s.ResponseWriter
+}
