@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mayankkaira/prism/internal/proxy"
+	"github.com/Mayankkaira/prism/internal/proxy"
 )
 
 func NewTransport() *http.Transport {
